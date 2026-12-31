@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; connect-src https://api.github.com; form-action 'none'; base-uri 'none'"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Buzón</title>
+<html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; connect-src https://gitlab.com; form-action 'none'; base-uri 'none'"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Buzón</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#6e1626">
 <style>
@@ -43,7 +43,7 @@ input[type=password]{width:100%;min-height:44px;background:var(--bg);color:var(-
 #hilo .enc{display:grid;gap:10px;margin-top:10px}#hilo .enc textarea{min-height:150px;font-size:15px}#hilo .enc button{min-height:44px;padding:9px 14px;border:1px solid #5b6478;color:var(--ink);text-decoration:none}
 </style></head><body>
 <header><div><h1>Buzón</h1><p id="estado"></p></div></header>
-<form id="puerta" hidden><label for="llave">Llave de GitHub</label><input id="llave" type="password" autocomplete="current-password" required><button class="va">Entrar</button><p id="mal" class="bajo" role="status"></p></form>
+<form id="puerta" hidden><label for="llave">Llave de GitLab</label><input id="llave" type="password" autocomplete="current-password" required><button class="va">Entrar</button><p id="mal" class="bajo" role="status"></p></form>
 <nav class="pestanas" id="pestanas" hidden><button type="button" id="aPartidas" aria-pressed="true">Mensajes</button><button type="button" id="aSprites" aria-pressed="false">Sprites</button></nav>
 <section id="sprites" hidden aria-label="Sprites">
 <div class="fila" id="quien" role="group" aria-label="Personaje"></div>
@@ -73,21 +73,24 @@ let videos=[],actual=null,elegido=false,seg=null,firma='',enSprites=false;
 try{$('texto').value=localStorage.getItem('borrador')||''}catch{}
 $('texto').oninput=()=>{try{localStorage.setItem('borrador',$('texto').value)}catch{}};
 const TIPO={png:'image/png',jpg:'image/jpeg',webp:'image/webp',mp4:'video/mp4',mov:'video/quicktime',webm:'video/webm'},urls={};
-const trae=p=>urls[p]??=gh('contents/'+(p.startsWith('adjuntos/')?p:'datos/'+p),{raw:1}).then(async r=>{return URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:TIPO[p.split('.').pop()]||''}))}).catch(e=>{delete urls[p];throw e});
+const trae=p=>urls[p]??=pide(archivo(p.startsWith('adjuntos/')?p:'datos/'+p)+'/raw?ref=main').then(async r=>{return URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:TIPO[p.split('.').pop()]||''}))}).catch(e=>{delete urls[p];throw e});
 let historia={videos:[],mensajes:[]},nuevos=[];const abre=trae;
-const API='https://api.github.com/repos/rosado-carlos/buzon/',issues=new Map,notas=new Map;let llave=null;try{llave=localStorage.getItem('llave')}catch{}
-async function gh(p,o={}){let r;try{r=await fetch(API+p,{cache:'no-cache',method:o.method,body:o.body&&JSON.stringify(o.body),headers:{Authorization:'Bearer '+llave,Accept:o.raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}})}catch{throw Error('No hay conexión con GitHub.')}
- if(!r.ok)throw Object.assign(Error(r.status===401?'La llave no sirve o caducó.':r.status===403||r.status===429?'GitHub no dio permiso: revisa los permisos de la llave o espera un rato.':r.status===404?'La llave no llega al repositorio, o el archivo no está.':'GitHub respondió '+r.status+'.'),{n:r.status});return r}
+const API='https://gitlab.com/api/v4/projects/wimb-motion-group%2Fbuzon/',issues=new Map,notas=new Map;let llave=null;try{llave=localStorage.getItem('llave_gitlab')}catch{}
+async function pide(p,o={}){let r;try{r=await fetch(API+p,{cache:'no-cache',method:o.method,body:o.body&&JSON.stringify(o.body),headers:{Authorization:'Bearer '+llave,...(o.body?{'Content-Type':'application/json'}:{})}})}catch{throw Error('No hay conexión con GitLab.')}
+ if(!r.ok)throw Object.assign(Error(r.status===401?'La llave no sirve o caducó.':r.status===403||r.status===429?'GitLab no dio permiso: revisa los permisos de la llave o espera un rato.':r.status===404?'La llave no llega al proyecto, o el archivo no está.':'GitLab respondió '+r.status+'.'),{n:r.status});return r}
+const archivo=r=>'repository/files/'+encodeURIComponent(r),deIssue=i=>({number:i.iid,title:i.title,body:i.description,created_at:i.created_at,labels:i.labels.map(name=>({name}))}),vistas=new Map;
+// GitLab no da todas las respuestas juntas: se piden solo las de los mensajes que cambiaron
+async function respuestas(L){const F=L.filter(i=>i.user_notes_count&&vistas.get(i.iid)!==i.updated_at),R=[];for(let k=0;k<F.length;k+=6)R.push(...(await Promise.all(F.slice(k,k+6).map(async i=>{const n=await(await pide('issues/'+i.iid+'/notes?per_page=100')).json();vistas.set(i.iid,i.updated_at);return n}))).flat());return R.filter(n=>!n.system)}
 const DESTINO={nube:['juego','Juego'],dibujos:['dibujos','Dibujos'],world:['world','World']};
-const FIRMA=/^\s*\*\*Claude, (juego|dibujos|world|computador)\*\*[:.]?\s*/i,FOTO=/!?\[([^\]]*)\]\((?:https:\/\/github\.com\/rosado-carlos\/buzon\/(?:blob|raw)\/main\/)?(adjuntos\/[\w.-]+)\)/g;
+const FIRMA=/^\s*\*\*Claude, (juego|dibujos|world|computador)\*\*[:.]?\s*/i,FOTO=/!?\[([^\]]*)\]\((?:https:\/\/gitlab\.com\/wimb-motion-group\/buzon\/-\/(?:blob|raw)\/main\/)?(adjuntos\/[\w.-]+)\)/g;
 // Un issue es un mensaje del usuario; un comentario firmado, una respuesta de Claude
 function lee(t){t=(t||'').replaceAll('\r\n','\n');let x={};const m=t.match(/<!-- buzon (\{.*?\}) -->/);if(m)try{x=JSON.parse(m[1])}catch{}
  const adjuntos=[];let encargo;t=t.replace(/<!--[^]*?-->/g,'').replace(/```encargo\n([^]*?)```/,(_,e)=>{encargo=e.trim();return ''}).replace(FOTO,(_,que,id)=>{adjuntos.push({que,id,tipo:TIPO[id.split('.').pop()]||''});return ''});
  return{x,encargo,texto:t.trim(),adjuntos:adjuntos.filter((a,i)=>!i||!/^fotogramas/.test(a.que))}}
 function junta(){nuevos=[];for(const i of issues.values()){const E=i.labels.map(l=>l.name),{x,...m}=lee(i.body);nuevos.push({...m,texto:m.texto||i.title,seg:x.seg,video:x.video,responde:x.responde,id:'i'+i.number,de:'yo',para:Object.keys(DESTINO).find(k=>E.includes(DESTINO[k][0])),fecha:Date.parse(i.created_at),contestado:E.includes('contestado'),haciendo:E.includes('en-ello')?'trabajando':null,visto:E.includes('leido')})}
  for(const n of notas.values()){const f=n.body.match(FIRMA),{x,...m}=lee(n.body.replace(FIRMA,''));nuevos.push({...m,id:'c'+n.id,de:f?{juego:'nube',computador:'pc'}[f[1].toLowerCase()]||f[1].toLowerCase():'yo',viejo:!f,fecha:Date.parse(n.created_at)})}mira()}
-let reloj=0;async function sondea(){clearTimeout(reloj);try{const[a,b]=await Promise.all([gh('issues?state=all&per_page=100').then(r=>r.json()),gh('issues/comments?sort=created&direction=desc&per_page=100').then(r=>r.json())]);
- for(const i of a)if(!i.pull_request)issues.set(i.number,i);for(const n of b)notas.set(n.id,n);$('estado').textContent='';junta()}catch(e){if(e.n===401)return puerta(e.message);$('estado').textContent=e.message}
+let reloj=0;async function sondea(){clearTimeout(reloj);try{const a=await(await pide('issues?scope=all&state=all&per_page=100')).json(),b=await respuestas(a);
+ for(const i of a)issues.set(i.iid,deIssue(i));for(const n of b)notas.set(n.id,n);$('estado').textContent='';junta()}catch(e){if(e.n===401)return puerta(e.message);$('estado').textContent=e.message}
  if(!document.hidden)reloj=setTimeout(sondea,20000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&llave&&!$('pestanas').hidden)sondea()});
 const base64=b=>new Promise((s,n)=>{const l=new FileReader;l.onload=()=>s(l.result.split(',')[1]);l.onerror=()=>n(Error('No se pudo leer el archivo.'));l.readAsDataURL(b)});
@@ -126,24 +129,24 @@ function ultima(ms){const m=ms.find(m=>m.de!=='yo'&&!m.viejo),b=$('ultima');b.hi
 $('ultima').onclick=()=>{const l=[...$('hilo').children].find(l=>!l.classList.contains('yo'));(l||$('charla')).scrollIntoView({block:'start'})};
 function mira(){const ms=[...historia.mensajes,...nuevos].sort((a,b)=>b.fecha-a.fecha),f=JSON.stringify(ms.map(m=>[m.id,m.fecha,m.contestado,m.texto,m.visto,m.haciendo,m.puesto]));if(f===firma)return;firma=f;hilo(ms);ultima(ms)}
 async function empieza(){if(!llave)return puerta();
- $('estado').textContent='Conectando con GitHub…';
- try{historia=await(await gh('contents/datos/historia.json',{raw:1})).json()}catch(e){if([401,403,404].includes(e.n))return puerta(e.message);$('estado').textContent=e.message;reloj=setTimeout(empieza,15000);return}
+ $('estado').textContent='Conectando con GitLab…';
+ try{historia=await(await pide(archivo('datos/historia.json')+'/raw?ref=main')).json()}catch(e){if([401,403,404].includes(e.n))return puerta(e.message);$('estado').textContent=e.message;reloj=setTimeout(empieza,15000);return}
  $('puerta').hidden=true;$('pestanas').hidden=$('todo').hidden=false;videos=historia.videos;if(videos.length)pon(videos[0]);else $('tit').textContent='Aún no hay vídeos';mira();await sondea()}
-$('puerta').onsubmit=ev=>{ev.preventDefault();llave=$('llave').value.trim();$('llave').value='';try{localStorage.setItem('llave',llave)}catch{}empieza()};
+$('puerta').onsubmit=ev=>{ev.preventDefault();llave=$('llave').value.trim();$('llave').value='';try{localStorage.setItem('llave_gitlab',llave)}catch{}empieza()};
 $('marca').onclick=()=>{if(seg!=null){seg=null;$('marca').textContent='Marcar este momento';return}v.pause();seg=Math.round(v.currentTime*10)/10;$('marca').textContent='Momento '+mmss(seg)+' (quitar)'};
 $('resp').onclick=()=>contesta(null);
 $('adj').onchange=()=>{const a=$('adj').files[0],n=$('adj').files.length;$('adjt').textContent=n>1?n+' archivos':a?a.name.slice(0,24):'Adjuntar foto o vídeo'};
 $('f').onsubmit=async ev=>{ev.preventDefault();const t=$('texto').value.trim(),a=$('adj').files[0];if(!t&&!a)return di('Escribe algo o adjunta un archivo.');
  $('envia').disabled=true;try{const fecha=Date.now(),archivos=[];
- const pone=async(que,b)=>{const id='adjuntos/'+fecha+'-'+archivos.length+'.'+(Object.keys(TIPO).find(k=>TIPO[k]===b.type)||'bin');await gh('contents/'+id,{method:'PUT',body:{message:'Adjunto del buzón',content:await base64(b)}});archivos.push({que,id})};
+ const pone=async(que,b)=>{const id='adjuntos/'+fecha+'-'+archivos.length+'.'+(Object.keys(TIPO).find(k=>TIPO[k]===b.type)||'bin');await pide(archivo(id),{method:'POST',body:{branch:'main',commit_message:'Adjunto del buzón',encoding:'base64',content:await base64(b)}});archivos.push({que,id})};
  for(const a of $('adj').files){di('Preparando el archivo…');if(a.type.startsWith('video/')){if(a.size<32*1048576&&/^video\/(mp4|webm)$/.test(a.type)){di('Subiendo el vídeo…');await pone('vídeo del usuario',a)}
    const u=URL.createObjectURL(a);try{await pone('fotogramas del vídeo del usuario',await lamina(u))}finally{URL.revokeObjectURL(u)}}
   else if(responde&&/^image\/(png|jpeg|webp)$/.test(a.type)&&a.size<20*1048576)await pone('lámina del encargo',a);
   else{const m=await createImageBitmap(a),k=Math.min(1,2000/Math.max(m.width,m.height)),c=document.createElement('canvas');c.width=m.width*k;c.height=m.height*k;c.getContext('2d').drawImage(m,0,0,c.width,c.height);await pone('foto del usuario',await new Promise(s=>c.toBlob(s,'image/jpeg',.9)))}}
  if(seg!=null&&actual){di('Sacando los fotogramas…');await pone('fotogramas de la partida',await lamina(await trae('videos/'+actual.archivo),seg-.6,seg+.6))}
  di('Enviando…');const d=DESTINO[responde?'dibujos':para],x={seg,video:seg!=null?actual?.id:null,partida:seg!=null?actual?.titulo:null,responde};
- const cuerpo=[t,x.partida?'Momento: '+x.partida+', '+mmss(seg):'',...archivos.map(a=>'!['+a.que+'](https://github.com/rosado-carlos/buzon/blob/main/'+a.id+')'),'<!-- buzon '+JSON.stringify(x).replaceAll('>','\\u003e')+' -->'].filter(Boolean).join('\n\n');
- const i=await(await gh('issues',{method:'POST',body:{title:d[1]+': '+(t.split('\n')[0].slice(0,70)||'imagen'),body:cuerpo,labels:[d[0]]}})).json();issues.set(i.number,i);junta();
+ const cuerpo=[t,x.partida?'Momento: '+x.partida+', '+mmss(seg):'',...archivos.map(a=>'!['+a.que+'](https://gitlab.com/wimb-motion-group/buzon/-/blob/main/'+a.id+')'),'<!-- buzon '+JSON.stringify(x).replaceAll('>','\\u003e')+' -->'].filter(Boolean).join('\n\n');
+ const i=await(await pide('issues',{method:'POST',body:{title:d[1]+': '+(t.split('\n')[0].slice(0,70)||'imagen'),description:cuerpo,labels:d[0]}})).json();issues.set(i.iid,deIssue(i));junta();
  $('texto').value='';try{localStorage.removeItem('borrador')}catch{}$('adj').value='';$('adjt').textContent='Adjuntar foto o vídeo';if(seg!=null)$('marca').click();if(responde)contesta(null);di('Enviado.');clearTimeout(reloj);reloj=setTimeout(sondea,20000)
  }catch(e){di('No se pudo enviar: '+e.message+' Tu texto sigue aquí.')}$('envia').disabled=false};
 const NOMBRE={heredero:'Protagonista',inquisidor:'Inquisidor',lider:'Calyx con lanzas',lider_sin:'Calyx sin lanzas',liderroto:'Calyx sin coraza'};
@@ -151,7 +154,7 @@ const MOV={reposo:'Quieto',corre:'Correr',correr:'Correr',caminar:'Caminar',salt
 let hojas=null,q='heredero',an='reposo',paso=70,img=null,n=0,antes=0;
 const L=$('lienzo'),cx=L.getContext('2d');
 const grupo=(id,xs,es,hace)=>$(id).replaceChildren(...xs.map(([c,t])=>{const b=crea('button',t);b.type='button';b.setAttribute('aria-pressed',String(c===es));b.onclick=()=>hace(c);return b}));
-const paquetes={},paquete=p=>paquetes[p]??=gh('contents/datos/sprites/'+p+'.json',{raw:1}).then(r=>r.json()).catch(e=>{delete paquetes[p];throw e});
+const paquetes={},paquete=p=>paquetes[p]??=pide(archivo('datos/sprites/'+p+'.json')+'/raw?ref=main').then(r=>r.json()).catch(e=>{delete paquetes[p];throw e});
 function elige(){const h=hojas[q];if(!h[an])an='reposo';const a=h[an],i=new Image();
  grupo('quien',Object.keys(hojas).map(c=>[c,NOMBRE[c]]),q,c=>{q=c;elige()});
  grupo('mov',Object.keys(h).map(c=>[c,MOV[c]||c.replaceAll('_',' ')]),an,c=>{an=c;elige();L.scrollIntoView({block:'nearest'})});
@@ -161,7 +164,7 @@ function elige(){const h=hojas[q];if(!h[an])an='reposo';const a=h[an],i=new Imag
 function dibuja(){const a=hojas[q][an],[w,h]=a.cuadro,c=Math.round(img.width/w);cx.clearRect(0,0,L.width,L.height);for(const l of[0,1]){const k=n%a.cuadros+l*a.cuadros;cx.drawImage(img,k%c*w,Math.floor(k/c)*h,w,h,4+l*(w+4),4,w,h)}}
 function gira(t){if(!enSprites)return;if(img&&paso&&t-antes>=paso){antes=t;n++;dibuja()}requestAnimationFrame(gira)}
 async function ve(s){enSprites=s;$('aPartidas').setAttribute('aria-pressed',String(!s));$('aSprites').setAttribute('aria-pressed',String(s));$('todo').hidden=s;$('sprites').hidden=!s;$('ultima').hidden=s||!$('ultima').firstChild;if(!s)return;v.pause();requestAnimationFrame(gira);
- if(!hojas)try{hojas=await(await gh('contents/datos/sprites/hojas.json',{raw:1})).json();elige()}catch(e){$('dato').textContent='No se pudieron cargar: '+e.message}}
+ if(!hojas)try{hojas=await(await pide(archivo('datos/sprites/hojas.json')+'/raw?ref=main')).json();elige()}catch(e){$('dato').textContent='No se pudieron cargar: '+e.message}}
 $('aPartidas').onclick=()=>ve(false);$('aSprites').onclick=()=>ve(true);
 let antesPara=null;try{antesPara=localStorage.getItem('para')}catch{}quienLee(['nube','dibujos','world'].includes(antesPara)?antesPara:'nube');empieza().catch(e=>{$('estado').textContent='No se pudo conectar: '+e.message});
 }
