@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; connect-src https://api.github.com; form-action 'none'; base-uri 'none'"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Buzón</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#6e1626">
+<style>
+:root{--bg:#171b23;--alto:#232936;--rojo:#6e1626;--vivo:#e2495c;--ink:#ece3d2;--bajo:#a9adb8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:17px/1.5 "Segoe UI",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--rojo);padding:14px 16px}
+header div,main{max-width:1240px;margin:auto}
+h1{font:700 30px/1.1 Georgia,"Noto Serif",serif;margin:0}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:0 32px;align-items:start}
+video{display:block;width:100%;aspect-ratio:16/9;background:#000}
+.txt{padding:14px 16px}
+h2{font-size:22px;line-height:1.2;margin:0 0 4px}h3{font-size:18px;margin:0 0 10px}
+p{margin:0;white-space:pre-line;overflow-wrap:anywhere}.bajo{color:var(--bajo);font-size:15px}
+form{background:var(--alto);padding:16px;display:grid;gap:12px}
+label{font-weight:700}
+textarea{width:100%;min-height:104px;resize:vertical;background:var(--bg);color:var(--ink);border:1px solid #4a5263;border-radius:6px;padding:12px;font:inherit}
+button,.boton{min-height:44px;padding:9px 16px;border:1px solid #5b6478;border-radius:6px;background:none;color:var(--ink);font:500 16px/1.4 "Segoe UI",system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center}
+button.va{background:var(--ink);color:#1b1418;border-color:var(--ink);font-weight:700;margin-inline-start:auto}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible,.boton:focus-within{outline:3px solid var(--vivo);outline-offset:2px}
+.fila{display:flex;flex-wrap:wrap;gap:10px}
+#adj{position:absolute;opacity:0;width:1px;height:1px}
+#hilo,#otros{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#hilo li{padding:10px 14px;border-radius:6px;background:var(--alto);margin-inline-end:28px}
+#hilo li.yo{background:#42131e;margin-inline:28px 0}
+#hilo img,#hilo video{max-width:100%;margin-top:8px;border-radius:4px}
+#hilo button{min-height:0;padding:0;border:0;color:var(--vivo);text-decoration:underline}
+#otros button{width:100%;justify-content:space-between;gap:12px;text-align:start}
+#otros button[aria-current=true]{border-color:var(--vivo)}
+.lado{padding:16px;display:grid;gap:24px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}main>section{display:contents}#f{order:0}.lado{order:1}#v{order:2}.txt{order:3}}
+input[type=password]{width:100%;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid #4a5263;border-radius:6px;padding:10px;font:inherit}
+.pestanas{display:flex;gap:10px;padding:12px 16px 0;max-width:1240px;margin:auto}
+.pestanas button[aria-pressed=true],#quien button[aria-pressed=true],#mov button[aria-pressed=true],#para button[aria-pressed=true],#pasos button[aria-pressed=true]{background:var(--ink);color:#1b1418;border-color:var(--ink);font-weight:700}
+#sprites{max-width:1240px;margin:auto;padding:16px;display:grid;gap:18px}
+#lienzo{display:block;width:100%;background:#464a54;border-radius:6px;image-rendering:pixelated}
+.marcha{font-size:15px;color:var(--bajo)}.marcha.leido{color:#8fb7d8}.marcha.en,#sesion{color:#e8b765}
+#puerta{max-width:420px;margin:32px auto}[hidden]{display:none!important}#estado{font-size:15px}
+#ultima{display:block;width:calc(100% - 32px);max-width:1208px;margin:12px auto 0;text-align:start;border-color:var(--vivo)}#ultima span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hilo .enc{display:grid;gap:10px;margin-top:10px}#hilo .enc textarea{min-height:150px;font-size:15px}#hilo .enc button{min-height:44px;padding:9px 14px;border:1px solid #5b6478;color:var(--ink);text-decoration:none}
+</style></head><body>
+<header><div><h1>Buzón</h1><p id="estado"></p></div></header>
+<form id="puerta" hidden><label for="llave">Llave de GitHub</label><input id="llave" type="password" autocomplete="current-password" required><button class="va">Entrar</button><p id="mal" class="bajo" role="status"></p></form>
+<nav class="pestanas" id="pestanas" hidden><button type="button" id="aPartidas" aria-pressed="true">Mensajes</button><button type="button" id="aSprites" aria-pressed="false">Sprites</button></nav>
+<section id="sprites" hidden aria-label="Sprites">
+<div class="fila" id="quien" role="group" aria-label="Personaje"></div>
+<div><canvas id="lienzo" role="img" aria-label="Movimiento elegido, hacia los dos lados"></canvas><p id="dato" class="bajo" role="status"></p></div>
+<div class="fila" id="pasos" role="group" aria-label="Velocidad"></div>
+<div><h2>Movimientos</h2><div class="fila" id="mov" role="group" aria-label="Movimiento"></div></div>
+</section>
+<button type="button" id="ultima" hidden></button>
+<main id="todo" hidden>
+<section><video id="v" controls playsinline preload="metadata"></video>
+<div class="txt"><h2 id="tit">Cargando el vídeo…</h2><p id="nota" class="bajo"></p><p id="carga" class="bajo" role="status" hidden>Descargando el vídeo…</p></div>
+<form id="f"><div class="fila" id="para" role="group" aria-label="Para quién"></div><p id="paranota" class="bajo"></p><p id="sesion" class="marcha" role="status" hidden></p>
+<label for="texto">Qué cambio</label>
+<textarea id="texto" maxlength="3000" placeholder="Por ejemplo: aquí el salto se ve raro"></textarea>
+<div class="fila"><button type="button" id="marca">Marcar este momento</button>
+<label class="boton" for="adj"><span id="adjt">Adjuntar foto o vídeo</span></label><input id="adj" type="file" accept="image/*,video/*" multiple>
+<button type="button" id="resp" hidden>Contestando al encargo (quitar)</button><button class="va" id="envia">Enviar</button></div><p id="aviso" class="bajo" role="status"></p></form></section>
+<aside class="lado"><section id="charla"><h3>Conversación, lo más nuevo arriba</h3><ul id="hilo"></ul></section><section><h3>Vídeos</h3><ul id="otros"></ul></section></aside>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),v=$('v'),mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const crea=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const cuando=n=>new Date(n).toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const di=t=>{$('aviso').textContent=t};
+let videos=[],actual=null,elegido=false,seg=null,firma='',enSprites=false;
+try{$('texto').value=localStorage.getItem('borrador')||''}catch{}
+$('texto').oninput=()=>{try{localStorage.setItem('borrador',$('texto').value)}catch{}};
+const TIPO={png:'image/png',jpg:'image/jpeg',webp:'image/webp',mp4:'video/mp4',mov:'video/quicktime',webm:'video/webm'},urls={};
+const trae=p=>urls[p]??=gh('contents/'+(p.startsWith('adjuntos/')?p:'datos/'+p),{raw:1}).then(async r=>{return URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:TIPO[p.split('.').pop()]||''}))}).catch(e=>{delete urls[p];throw e});
+let historia={videos:[],mensajes:[]},nuevos=[];const abre=trae;
+const API='https://api.github.com/repos/rosado-carlos/buzon/',issues=new Map,notas=new Map;let llave=null;try{llave=localStorage.getItem('llave')}catch{}
+async function gh(p,o={}){let r;try{r=await fetch(API+p,{cache:'no-cache',method:o.method,body:o.body&&JSON.stringify(o.body),headers:{Authorization:'Bearer '+llave,Accept:o.raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}})}catch{throw Error('No hay conexión con GitHub.')}
+ if(!r.ok)throw Object.assign(Error(r.status===401?'La llave no sirve o caducó.':r.status===403||r.status===429?'GitHub no dio permiso: revisa los permisos de la llave o espera un rato.':r.status===404?'La llave no llega al repositorio, o el archivo no está.':'GitHub respondió '+r.status+'.'),{n:r.status});return r}
+const DESTINO={nube:['juego','Juego'],dibujos:['dibujos','Dibujos'],world:['world','World']};
+const FIRMA=/^\s*\*\*Claude, (juego|dibujos|world|computador)\*\*[:.]?\s*/i,FOTO=/!?\[([^\]]*)\]\((?:https:\/\/github\.com\/rosado-carlos\/buzon\/(?:blob|raw)\/main\/)?(adjuntos\/[\w.-]+)\)/g;
+// Un issue es un mensaje del usuario; un comentario firmado, una respuesta de Claude
+function lee(t){t=(t||'').replaceAll('\r\n','\n');let x={};const m=t.match(/<!-- buzon (\{.*?\}) -->/);if(m)try{x=JSON.parse(m[1])}catch{}
+ const adjuntos=[];let encargo;t=t.replace(/<!--[^]*?-->/g,'').replace(/```encargo\n([^]*?)```/,(_,e)=>{encargo=e.trim();return ''}).replace(FOTO,(_,que,id)=>{adjuntos.push({que,id,tipo:TIPO[id.split('.').pop()]||''});return ''});
+ return{x,encargo,texto:t.trim(),adjuntos:adjuntos.filter((a,i)=>!i||!/^fotogramas/.test(a.que))}}
+function junta(){nuevos=[];for(const i of issues.values()){const E=i.labels.map(l=>l.name),{x,...m}=lee(i.body);nuevos.push({...m,texto:m.texto||i.title,seg:x.seg,video:x.video,responde:x.responde,id:'i'+i.number,de:'yo',para:Object.keys(DESTINO).find(k=>E.includes(DESTINO[k][0])),fecha:Date.parse(i.created_at),contestado:E.includes('contestado'),haciendo:E.includes('en-ello')?'trabajando':null,visto:E.includes('leido')})}
+ for(const n of notas.values()){const f=n.body.match(FIRMA),{x,...m}=lee(n.body.replace(FIRMA,''));nuevos.push({...m,id:'c'+n.id,de:f?{juego:'nube',computador:'pc'}[f[1].toLowerCase()]||f[1].toLowerCase():'yo',viejo:!f,fecha:Date.parse(n.created_at)})}mira()}
+let reloj=0;async function sondea(){clearTimeout(reloj);try{const[a,b]=await Promise.all([gh('issues?state=all&per_page=100').then(r=>r.json()),gh('issues/comments?sort=created&direction=desc&per_page=100').then(r=>r.json())]);
+ for(const i of a)if(!i.pull_request)issues.set(i.number,i);for(const n of b)notas.set(n.id,n);$('estado').textContent='';junta()}catch(e){if(e.n===401)return puerta(e.message);$('estado').textContent=e.message}
+ if(!document.hidden)reloj=setTimeout(sondea,20000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&llave&&!$('pestanas').hidden)sondea()});
+const base64=b=>new Promise((s,n)=>{const l=new FileReader;l.onload=()=>s(l.result.split(',')[1]);l.onerror=()=>n(Error('No se pudo leer el archivo.'));l.readAsDataURL(b)});
+function puerta(t){clearTimeout(reloj);$('puerta').hidden=false;$('pestanas').hidden=$('todo').hidden=$('sprites').hidden=$('ultima').hidden=true;$('mal').textContent=t||'';$('estado').textContent=''}
+// De un vídeo saca una lámina de 16 fotogramas con su segundo: es lo que Claude puede mirar
+async function lamina(src,desde,hasta){const w=document.createElement('video');w.muted=true;w.playsInline=true;w.preload='auto';const va=(e,f)=>new Promise((s,n)=>{const t=setTimeout(()=>n(Error('El teléfono no pudo leer el vídeo.')),15000);w.addEventListener(e,()=>{clearTimeout(t);s()},{once:true});w.addEventListener('error',()=>n(Error('El teléfono no pudo leer el vídeo.')),{once:true});f()});
+ await va('loadeddata',()=>{w.src=src;w.load()});let D=w.duration;if(!Number.isFinite(D)){await va('durationchange',()=>{w.currentTime=1e7});D=w.duration}
+ const a=Math.max(0,desde??0),z=Math.min(D-.05,hasta??D),W=Math.min(640,w.videoWidth),H=Math.round(W*w.videoHeight/w.videoWidth),c=document.createElement('canvas');c.width=W*4;c.height=H*4;const x=c.getContext('2d');x.font='26px sans-serif';
+ for(let i=0;i<16;i++){const t=a+(z-a)*i/15+.001;if(Math.abs(w.currentTime-t)>.002)await va('seeked',()=>{w.currentTime=t});const X=i%4*W,Y=(i>>2)*H;x.drawImage(w,X,Y,W,H);x.fillStyle='#000b';x.fillRect(X+6,Y+6,112,34);x.fillStyle='#fff';x.fillText(t.toFixed(2)+' s',X+12,Y+32)}
+ return new Promise(s=>c.toBlob(s,'image/jpeg',.82))}
+function pon(x,t){actual=x;$('tit').textContent=x.titulo;$('nota').textContent=x.nota;v.removeAttribute('src');v.load();$('carga').hidden=false;lista();trae('videos/'+x.archivo).then(u=>{if(actual?.id!==x.id)return;v.src=u+'#t='+(t||0.1);$('carga').hidden=true}).catch(e=>{$('carga').textContent='No se pudo cargar el vídeo: '+e.message})}
+function lista(){$('otros').replaceChildren(...videos.map(x=>{const l=crea('li'),b=crea('button');b.type='button';b.append(crea('span',x.titulo),crea('span',cuando(x.fecha),'bajo'));b.setAttribute('aria-current',String(actual?.id===x.id));b.onclick=()=>{elegido=true;pon(x);v.scrollIntoView({block:'start'})};l.append(b);return l}))}
+let responde=null;
+function contesta(id){responde=id;$('resp').hidden=!id;$('para').hidden=!!id;$('paranota').textContent=id?'Esta respuesta va a la sesión de dibujos.':'';if(!id)quienLee(para);else sesion()}
+function encargo(m,hecho){const d=crea('div',null,'enc'),t=crea('textarea'),b=crea('button','Copiar encargo'),r=crea('button',hecho?'Mandar otra imagen':'Mandar la imagen'),n=crea('p',hecho?'Ya mandaste una imagen para este encargo.':'Cópialo, pégalo en Gemini y manda aquí lo que salga.'+(m.archivos?.length?' Adjunta también en Gemini la imagen de arriba: mantenla pulsada para guardarla.':''),'bajo');
+ t.readOnly=true;t.value=m.encargo;t.setAttribute('aria-label','Encargo para Gemini');n.setAttribute('role','status');b.type=r.type='button';
+ b.onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(m.encargo);ok=true}catch{t.focus();t.select();t.setSelectionRange(0,t.value.length);try{ok=document.execCommand('copy')}catch{}}n.textContent=ok?'Copiado. Pégalo en Gemini.':'No pude copiarlo solo. El texto quedó seleccionado: cópialo desde ahí.'};
+ r.onclick=()=>{contesta(m.id);$('f').scrollIntoView({block:'center'});$('adj').click()};d.append(t,b,r,n);return d}
+// Las dos sesiones de la nube firmaban igual: estas respuestas antiguas son de dibujos; las nuevas llevan de:'dibujos'
+const DIBUJOS=new Set('1798596234800 1798597452300 1798598300000 1798598600000 1798602000100 1798602747156 1798602935000 1798603000100 1798603000200'.split(' ').map(n=>n+'-nube'));
+function autor(m){if(m.de==='yo')return 'Tú'+({nube:', a juego',dibujos:', a dibujos',world:', a World',pc:', al computador'}[m.para]??'');if(m.de==='dibujos'||DIBUJOS.has(m.id))return 'Claude, dibujos';if(m.de==='world')return 'Claude, World';return m.de==='nube'?'Claude, juego':m.viejo?'Claude':'Claude, computador'}
+// Lo que cada sesión dice de sí misma (estado/<sesión>) y de cada mensaje (visto, haciendo): así se sabe algo antes de la respuesta
+let estados={};const hora=n=>new Date(n).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}),SESION={nube:'Juego',dibujos:'Dibujos',pc:'Computador'};
+const hace=n=>{const m=Math.max(0,Math.round((Date.now()-n)/6e4));return m<1?'ahora mismo':m<60?'hace '+m+' min':m<1440?'hace '+Math.round(m/60)+' h':'el '+cuando(n)};
+function ocupada(p){const e=estados[p];return e?.haciendo?e:null}
+function marcha(m){if(m.contestado)return '✓ Contestado';if(m.haciendo)return '● En ello'+(m.puesto?' ('+hace(m.puesto)+')':'');if(m.visto)return '✓✓ Leído';const e=ocupada(m.para);return '✓ Enviado, sin leer todavía'+(e?'. '+SESION[m.para]+' está con otra cosa y lo leerá al terminar.':'.')}
+function sesion(){const e=estados[para],n=$('sesion');n.hidden=!e||!!responde;if(e)n.textContent=e.haciendo?'● '+SESION[para]+', trabajando: '+e.haciendo+' ('+hace(e.fecha)+')':'○ '+SESION[para]+', libre desde '+hace(e.fecha).replace('ahora mismo','ahora')}
+let marchas=[];const pinta=()=>{sesion();for(const[e,m]of marchas){e.textContent=marcha(m);e.className='marcha'+(m.contestado?'':m.haciendo?' en':m.visto?' leido':'')}};
+function hilo(ms){marchas=[];$('hilo').replaceChildren(...(ms.length?ms.map(m=>{const yo=m.de==='yo',l=crea('li',null,yo?'yo':'');l.append(crea('p',autor(m)+' · '+cuando(m.fecha)+'','bajo'));if(yo&&!m.viejo){const e=crea('p');l.append(e);marchas.push([e,m])}
+ const x=videos.find(q=>q.id===m.video);if(m.seg!=null&&x){const b=crea('button',x.titulo+', '+mmss(m.seg));b.type='button';b.onclick=()=>{elegido=true;pon(x,m.seg);v.scrollIntoView({block:'start'})};l.append(b)}
+ l.append(crea('p',m.texto));for(const q of m.adjuntos||(m.adjunto?[{id:m.adjunto}]:[])){const f=m.viejo?/(mp4|mov|webm)$/.test(q.id):q.tipo?.startsWith('video/'),e=crea(f?'video':'img');abre(m.viejo?'adjuntos/'+q.id:q.id).then(u=>{e.src=u}).catch(()=>e.replaceWith(crea('p','No se pudo cargar el adjunto.','bajo')));if(f){e.controls=true;e.playsInline=true;e.preload='metadata'}else e.alt=q.que||'Imagen adjunta';l.append(e)}
+ if(m.encargo)l.append(encargo(m,ms.some(r=>r.responde===m.id)));return l}):[crea('li','Aún no hay mensajes.')]));pinta()}
+let para='nube';function quienLee(p){para=p;try{localStorage.setItem('para',p)}catch{}grupo('para',[['nube','Juego'],['dibujos','Dibujos'],['world','World']],para,quienLee);$('paranota').textContent=p==='nube'?'La vista lateral y sus jefes.':p==='dibujos'?'Personajes, láminas y modelos 3D.':'El mundo simulado.';sesion()}
+// Lleva a la respuesta más nueva: en el celular la conversación queda debajo del vídeo y del formulario
+function ultima(ms){const m=ms.find(m=>m.de!=='yo'&&!m.viejo),b=$('ultima');b.hidden=!m||enSprites;if(m)b.replaceChildren(crea('span','Leer a '+autor(m)+' · '+cuando(m.fecha),'bajo'),crea('span',m.texto.split('\n')[0]))}
+$('ultima').onclick=()=>{const l=[...$('hilo').children].find(l=>!l.classList.contains('yo'));(l||$('charla')).scrollIntoView({block:'start'})};
+function mira(){const ms=[...historia.mensajes,...nuevos].sort((a,b)=>b.fecha-a.fecha),f=JSON.stringify(ms.map(m=>[m.id,m.fecha,m.contestado,m.texto,m.visto,m.haciendo,m.puesto]));if(f===firma)return;firma=f;hilo(ms);ultima(ms)}
+async function empieza(){if(!llave)return puerta();
+ $('estado').textContent='Conectando con GitHub…';
+ try{historia=await(await gh('contents/datos/historia.json',{raw:1})).json()}catch(e){if([401,403,404].includes(e.n))return puerta(e.message);$('estado').textContent=e.message;reloj=setTimeout(empieza,15000);return}
+ $('puerta').hidden=true;$('pestanas').hidden=$('todo').hidden=false;videos=historia.videos;if(videos.length)pon(videos[0]);else $('tit').textContent='Aún no hay vídeos';mira();await sondea()}
+$('puerta').onsubmit=ev=>{ev.preventDefault();llave=$('llave').value.trim();$('llave').value='';try{localStorage.setItem('llave',llave)}catch{}empieza()};
+$('marca').onclick=()=>{if(seg!=null){seg=null;$('marca').textContent='Marcar este momento';return}v.pause();seg=Math.round(v.currentTime*10)/10;$('marca').textContent='Momento '+mmss(seg)+' (quitar)'};
+$('resp').onclick=()=>contesta(null);
+$('adj').onchange=()=>{const a=$('adj').files[0],n=$('adj').files.length;$('adjt').textContent=n>1?n+' archivos':a?a.name.slice(0,24):'Adjuntar foto o vídeo'};
+$('f').onsubmit=async ev=>{ev.preventDefault();const t=$('texto').value.trim(),a=$('adj').files[0];if(!t&&!a)return di('Escribe algo o adjunta un archivo.');
+ $('envia').disabled=true;try{const fecha=Date.now(),archivos=[];
+ const pone=async(que,b)=>{const id='adjuntos/'+fecha+'-'+archivos.length+'.'+(Object.keys(TIPO).find(k=>TIPO[k]===b.type)||'bin');await gh('contents/'+id,{method:'PUT',body:{message:'Adjunto del buzón',content:await base64(b)}});archivos.push({que,id})};
+ for(const a of $('adj').files){di('Preparando el archivo…');if(a.type.startsWith('video/')){if(a.size<32*1048576&&/^video\/(mp4|webm)$/.test(a.type)){di('Subiendo el vídeo…');await pone('vídeo del usuario',a)}
+   const u=URL.createObjectURL(a);try{await pone('fotogramas del vídeo del usuario',await lamina(u))}finally{URL.revokeObjectURL(u)}}
+  else if(responde&&/^image\/(png|jpeg|webp)$/.test(a.type)&&a.size<20*1048576)await pone('lámina del encargo',a);
+  else{const m=await createImageBitmap(a),k=Math.min(1,2000/Math.max(m.width,m.height)),c=document.createElement('canvas');c.width=m.width*k;c.height=m.height*k;c.getContext('2d').drawImage(m,0,0,c.width,c.height);await pone('foto del usuario',await new Promise(s=>c.toBlob(s,'image/jpeg',.9)))}}
+ if(seg!=null&&actual){di('Sacando los fotogramas…');await pone('fotogramas de la partida',await lamina(await trae('videos/'+actual.archivo),seg-.6,seg+.6))}
+ di('Enviando…');const d=DESTINO[responde?'dibujos':para],x={seg,video:seg!=null?actual?.id:null,partida:seg!=null?actual?.titulo:null,responde};
+ const cuerpo=[t,x.partida?'Momento: '+x.partida+', '+mmss(seg):'',...archivos.map(a=>'!['+a.que+'](https://github.com/rosado-carlos/buzon/blob/main/'+a.id+')'),'<!-- buzon '+JSON.stringify(x).replaceAll('>','\\u003e')+' -->'].filter(Boolean).join('\n\n');
+ const i=await(await gh('issues',{method:'POST',body:{title:d[1]+': '+(t.split('\n')[0].slice(0,70)||'imagen'),body:cuerpo,labels:[d[0]]}})).json();issues.set(i.number,i);junta();
+ $('texto').value='';try{localStorage.removeItem('borrador')}catch{}$('adj').value='';$('adjt').textContent='Adjuntar foto o vídeo';if(seg!=null)$('marca').click();if(responde)contesta(null);di('Enviado.');clearTimeout(reloj);reloj=setTimeout(sondea,20000)
+ }catch(e){di('No se pudo enviar: '+e.message+' Tu texto sigue aquí.')}$('envia').disabled=false};
+const NOMBRE={heredero:'Protagonista',inquisidor:'Inquisidor',lider:'Calyx con lanzas',lider_sin:'Calyx sin lanzas',liderroto:'Calyx sin coraza'};
+const MOV={reposo:'Quieto',corre:'Correr',correr:'Correr',caminar:'Caminar',salto:'Zarpazo en salto',golpe_1:'Golpe 1',golpe_2:'Golpe 2',golpe_3:'Golpe 3',contragolpe:'Contragolpe',guardia:'Guardia',esquiva:'Esquiva',voltea:'Voltereta',brinca:'Salto',recula:'Recular',resiste:'Parar el golpe',derribo:'Derribo',aturdido:'Aturdido',muerte:'Muerte',absorbe:'Absorber',sube:'Subir escalera',baja:'Bajar escalera',cede:'Cae de rodillas',vencido:'Vencido',absorbido:'Absorbido',desploma:'Se desploma',golpe_rapido:'Golpe rápido',castigo_carga:'Golpe cargado',dos_golpes_a:'Doble golpe, primero',dos_golpes_b:'Doble golpe, segundo',barrido:'Barrido',golpe_pesado:'Golpe pesado',huesos:'Huesos',proyectil_lento:'Proyectil',lanzas:'Lanzas',encaja:'Recibe un golpe',arrodilla:'Se arrodilla',salto_area:'Salto',robo_herencia:'Robo de herencia',placas:'Pierde la coraza',embestida:'Embestida',rafaga:'Ráfaga'};
+let hojas=null,q='heredero',an='reposo',paso=70,img=null,n=0,antes=0;
+const L=$('lienzo'),cx=L.getContext('2d');
+const grupo=(id,xs,es,hace)=>$(id).replaceChildren(...xs.map(([c,t])=>{const b=crea('button',t);b.type='button';b.setAttribute('aria-pressed',String(c===es));b.onclick=()=>hace(c);return b}));
+const paquetes={},paquete=p=>paquetes[p]??=gh('contents/datos/sprites/'+p+'.json',{raw:1}).then(r=>r.json()).catch(e=>{delete paquetes[p];throw e});
+function elige(){const h=hojas[q];if(!h[an])an='reposo';const a=h[an],i=new Image();
+ grupo('quien',Object.keys(hojas).map(c=>[c,NOMBRE[c]]),q,c=>{q=c;elige()});
+ grupo('mov',Object.keys(h).map(c=>[c,MOV[c]||c.replaceAll('_',' ')]),an,c=>{an=c;elige();L.scrollIntoView({block:'nearest'})});
+ grupo('pasos',[[140,'Lento'],[70,'Normal'],[0,'Parado']],paso,c=>{paso=c;elige()});
+ $('dato').textContent='Cargando…';i.onload=()=>{img=i;n=0;L.width=a.cuadro[0]*2+12;L.height=a.cuadro[1]+8;L.style.maxWidth=L.width*4+'px';$('dato').textContent=a.cuadros+' cuadros por lado. La velocidad es aproximada: en la pelea cada golpe tiene la suya.';dibuja()};
+ i.onerror=()=>{$('dato').textContent='No se pudo cargar este movimiento.'};img=null;const de=q+'/'+an;paquete(q).then(h=>{if(de===q+'/'+an)i.src='data:image/webp;base64,'+h[de.split("/")[1]]}).catch(i.onerror)}
+function dibuja(){const a=hojas[q][an],[w,h]=a.cuadro,c=Math.round(img.width/w);cx.clearRect(0,0,L.width,L.height);for(const l of[0,1]){const k=n%a.cuadros+l*a.cuadros;cx.drawImage(img,k%c*w,Math.floor(k/c)*h,w,h,4+l*(w+4),4,w,h)}}
+function gira(t){if(!enSprites)return;if(img&&paso&&t-antes>=paso){antes=t;n++;dibuja()}requestAnimationFrame(gira)}
+async function ve(s){enSprites=s;$('aPartidas').setAttribute('aria-pressed',String(!s));$('aSprites').setAttribute('aria-pressed',String(s));$('todo').hidden=s;$('sprites').hidden=!s;$('ultima').hidden=s||!$('ultima').firstChild;if(!s)return;v.pause();requestAnimationFrame(gira);
+ if(!hojas)try{hojas=await(await gh('contents/datos/sprites/hojas.json',{raw:1})).json();elige()}catch(e){$('dato').textContent='No se pudieron cargar: '+e.message}}
+$('aPartidas').onclick=()=>ve(false);$('aSprites').onclick=()=>ve(true);
+let antesPara=null;try{antesPara=localStorage.getItem('para')}catch{}quienLee(['nube','dibujos','world'].includes(antesPara)?antesPara:'nube');empieza().catch(e=>{$('estado').textContent='No se pudo conectar: '+e.message});
+}
+</script></body></html>
