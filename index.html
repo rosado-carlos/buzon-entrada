@@ -34,7 +34,7 @@ button:disabled{opacity:.5;cursor:default}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}main>section{display:contents}#f{order:0}.lado{order:1}#v{order:2}.txt{order:3}}
 input[type=password]{width:100%;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid #4a5263;border-radius:6px;padding:10px;font:inherit}
 .pestanas{display:flex;gap:10px;padding:12px 16px 0;max-width:1240px;margin:auto}
-.pestanas button[aria-pressed=true],#quien button[aria-pressed=true],#mov button[aria-pressed=true],#para button[aria-pressed=true],#pasos button[aria-pressed=true]{background:var(--ink);color:#1b1418;border-color:var(--ink);font-weight:700}
+.pestanas button[aria-pressed=true],#quien button[aria-pressed=true],#mov button[aria-pressed=true],#para button[aria-pressed=true],#ver button[aria-pressed=true],#pasos button[aria-pressed=true]{background:var(--ink);color:#1b1418;border-color:var(--ink);font-weight:700}
 #sprites{max-width:1240px;margin:auto;padding:16px;display:grid;gap:18px}
 #lienzo{display:block;width:100%;background:#464a54;border-radius:6px;image-rendering:pixelated}
 .marcha{font-size:15px;color:var(--bajo)}.marcha.leido{color:#8fb7d8}.marcha.en,#sesion{color:#e8b765}
@@ -61,7 +61,7 @@ input[type=password]{width:100%;min-height:44px;background:var(--bg);color:var(-
 <div class="fila"><button type="button" id="marca">Marcar este momento</button>
 <label class="boton" for="adj"><span id="adjt">Adjuntar foto o vídeo</span></label><input id="adj" type="file" accept="image/*,video/*" multiple>
 <button type="button" id="resp" hidden>Contestando al encargo (quitar)</button><button class="va" id="envia">Enviar</button></div><p id="aviso" class="bajo" role="status"></p></form></section>
-<aside class="lado"><section id="charla"><h3>Conversación, lo más nuevo arriba</h3><ul id="hilo"></ul></section><section><h3>Vídeos</h3><ul id="otros"></ul></section></aside>
+<aside class="lado"><section id="charla"><h3>Conversación, lo más nuevo arriba</h3><div class="fila" id="ver" style="margin-bottom:12px" role="group" aria-label="Qué conversación ver"></div><ul id="hilo"></ul></section><section><h3>Vídeos</h3><ul id="otros"></ul></section></aside>
 </main>
 <script>
 {
@@ -88,7 +88,7 @@ function lee(t){t=(t||'').replaceAll('\r\n','\n');let x={};const m=t.match(/<!--
  const adjuntos=[];let encargo;t=t.replace(/<!--[^]*?-->/g,'').replace(/```encargo\n([^]*?)```/,(_,e)=>{encargo=e.trim();return ''}).replace(FOTO,(_,que,id)=>{adjuntos.push({que,id,tipo:TIPO[id.split('.').pop()]||''});return ''});
  return{x,encargo,texto:t.trim(),adjuntos:adjuntos.filter((a,i)=>!i||!/^fotogramas/.test(a.que))}}
 function junta(){nuevos=[];for(const i of issues.values()){const E=i.labels.map(l=>l.name),{x,...m}=lee(i.body);nuevos.push({...m,texto:m.texto||i.title,seg:x.seg,video:x.video,responde:x.responde,id:'i'+i.number,de:'yo',para:Object.keys(DESTINO).find(k=>E.includes(DESTINO[k][0])),fecha:Date.parse(i.created_at),contestado:E.includes('contestado'),haciendo:E.includes('en-ello')?'trabajando':null,visto:E.includes('leido')})}
- for(const n of notas.values()){const f=n.body.match(FIRMA),{x,...m}=lee(n.body.replace(FIRMA,''));nuevos.push({...m,id:'c'+n.id,de:f?{juego:'nube',computador:'pc'}[f[1].toLowerCase()]||f[1].toLowerCase():'yo',viejo:!f,fecha:Date.parse(n.created_at)})}mira()}
+ for(const n of notas.values()){const f=n.body.match(FIRMA),{x,...m}=lee(n.body.replace(FIRMA,''));nuevos.push({...m,id:'c'+n.id,de:f?{juego:'nube',computador:'pc'}[f[1].toLowerCase()]||f[1].toLowerCase():'yo',viejo:!f,tema:nuevos.find(i=>i.id==='i'+n.noteable_iid)?.para,fecha:Date.parse(n.created_at)})}mira()}
 let reloj=0;async function sondea(){clearTimeout(reloj);try{const a=await(await pide('issues?scope=all&state=all&per_page=100')).json(),b=await respuestas(a);
  for(const i of a)issues.set(i.iid,deIssue(i));for(const n of b)notas.set(n.id,n);$('estado').textContent='';junta()}catch(e){if(e.n===401)return puerta(e.message);$('estado').textContent=e.message}
  if(!document.hidden)reloj=setTimeout(sondea,20000)}
@@ -123,11 +123,16 @@ function hilo(ms){marchas=[];$('hilo').replaceChildren(...(ms.length?ms.map(m=>{
  const x=videos.find(q=>q.id===m.video);if(m.seg!=null&&x){const b=crea('button',x.titulo+', '+mmss(m.seg));b.type='button';b.onclick=()=>{elegido=true;pon(x,m.seg);v.scrollIntoView({block:'start'})};l.append(b)}
  l.append(crea('p',m.texto));for(const q of m.adjuntos||(m.adjunto?[{id:m.adjunto}]:[])){const f=m.viejo?/(mp4|mov|webm)$/.test(q.id):q.tipo?.startsWith('video/'),e=crea(f?'video':'img');abre(m.viejo?'adjuntos/'+q.id:q.id).then(u=>{e.src=u}).catch(()=>e.replaceWith(crea('p','No se pudo cargar el adjunto.','bajo')));if(f){e.controls=true;e.playsInline=true;e.preload='metadata'}else e.alt=q.que||'Imagen adjunta';l.append(e)}
  if(m.encargo)l.append(encargo(m,ms.some(r=>r.responde===m.id)));return l}):[crea('li','Aún no hay mensajes.')]));pinta()}
-let para='nube';function quienLee(p){para=p;try{localStorage.setItem('para',p)}catch{}grupo('para',[['nube','Juego'],['dibujos','Dibujos'],['world','World']],para,quienLee);$('paranota').textContent=p==='nube'?'La vista lateral y sus jefes.':p==='dibujos'?'Personajes, láminas y modelos 3D.':'El mundo simulado.';sesion()}
+let para='nube';function quienLee(p){para=p;try{localStorage.setItem('para',p)}catch{}grupo('para',[['nube','Juego'],['dibujos','Dibujos'],['world','World']],para,p=>{quienLee(p);if(ver!=='todo')verTema(p)});$('paranota').textContent=p==='nube'?'La vista lateral y sus jefes.':p==='dibujos'?'Personajes, láminas y modelos 3D.':'El mundo simulado.';sesion()}
 // Lleva a la respuesta más nueva: en el celular la conversación queda debajo del vídeo y del formulario
 function ultima(ms){const m=ms.find(m=>m.de!=='yo'&&!m.viejo),b=$('ultima');b.hidden=!m||enSprites;if(m)b.replaceChildren(crea('span','Leer a '+autor(m)+' · '+cuando(m.fecha),'bajo'),crea('span',m.texto.split('\n')[0]))}
 $('ultima').onclick=()=>{const l=[...$('hilo').children].find(l=>!l.classList.contains('yo'));(l||$('charla')).scrollIntoView({block:'start'})};
-function mira(){const ms=[...historia.mensajes,...nuevos].sort((a,b)=>b.fecha-a.fecha),f=JSON.stringify(ms.map(m=>[m.id,m.fecha,m.contestado,m.texto,m.visto,m.haciendo,m.puesto]));if(f===firma)return;firma=f;hilo(ms);ultima(ms)}
+// Cada mensaje va a una conversación; los generales (buzón, cuentas, PC) solo salen en «Todo»
+const tema=m=>m.tema||(m.de==='yo'?m.para:DIBUJOS.has(m.id)?'dibujos':['nube','dibujos','world'].includes(m.de)?m.de:null);
+let ver='todo';try{const g=localStorage.getItem('ver');if(['nube','dibujos','world','todo'].includes(g))ver=g}catch{}
+function verTema(p){ver=p;try{localStorage.setItem('ver',p)}catch{}mira();if(p!=='todo'&&p!==para&&!responde)quienLee(p)}
+function mira(){const todos=[...historia.mensajes,...nuevos].sort((a,b)=>b.fecha-a.fecha),n=p=>p==='todo'?todos.length:todos.filter(m=>tema(m)===p).length;grupo('ver',[['nube','Juego'],['dibujos','Dibujos'],['world','World'],['todo','Todo']].map(([p,t])=>[p,t+' '+n(p)]),ver,verTema);
+ const ms=ver==='todo'?todos:todos.filter(m=>tema(m)===ver),f=ver+JSON.stringify(ms.map(m=>[m.id,m.fecha,m.contestado,m.texto,m.visto,m.haciendo,m.puesto]));if(f===firma)return;firma=f;hilo(ms);ultima(ms)}
 async function empieza(){if(!llave)return puerta();
  $('estado').textContent='Conectando con GitLab…';
  try{historia=await(await pide(archivo('datos/historia.json')+'/raw?ref=main')).json()}catch(e){if([401,403,404].includes(e.n))return puerta(e.message);$('estado').textContent=e.message;reloj=setTimeout(empieza,15000);return}
@@ -146,7 +151,7 @@ $('f').onsubmit=async ev=>{ev.preventDefault();const t=$('texto').value.trim(),a
  if(seg!=null&&actual){di('Sacando los fotogramas…');await pone('fotogramas de la partida',await lamina(await trae('videos/'+actual.archivo),seg-.6,seg+.6))}
  di('Enviando…');const d=DESTINO[responde?'dibujos':para],x={seg,video:seg!=null?actual?.id:null,partida:seg!=null?actual?.titulo:null,responde};
  const cuerpo=[t,x.partida?'Momento: '+x.partida+', '+mmss(seg):'',...archivos.map(a=>'!['+a.que+'](https://gitlab.com/wimb-motion-group/buzon/-/blob/main/'+a.id+')'),'<!-- buzon '+JSON.stringify(x).replaceAll('>','\\u003e')+' -->'].filter(Boolean).join('\n\n');
- const i=await(await pide('issues',{method:'POST',body:{title:d[1]+': '+(t.split('\n')[0].slice(0,70)||'imagen'),description:cuerpo,labels:d[0]}})).json();issues.set(i.iid,deIssue(i));junta();
+ const i=await(await pide('issues',{method:'POST',body:{title:d[1]+': '+(t.split('\n')[0].slice(0,70)||'imagen'),description:cuerpo,labels:d[0]}})).json();issues.set(i.iid,deIssue(i));if(ver!=='todo')verTema(responde?'dibujos':para);junta();
  $('texto').value='';try{localStorage.removeItem('borrador')}catch{}$('adj').value='';$('adjt').textContent='Adjuntar foto o vídeo';if(seg!=null)$('marca').click();if(responde)contesta(null);di('Enviado.');clearTimeout(reloj);reloj=setTimeout(sondea,20000)
  }catch(e){di('No se pudo enviar: '+e.message+' Tu texto sigue aquí.')}$('envia').disabled=false};
 const NOMBRE={heredero:'Protagonista',inquisidor:'Inquisidor',lider:'Calyx con lanzas',lider_sin:'Calyx sin lanzas',liderroto:'Calyx sin coraza'};
